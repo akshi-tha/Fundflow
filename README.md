@@ -30,7 +30,6 @@ A full-stack personal finance, expense, and investment tracking web application 
 ```text
 fundflow/
 ├── app.py                  # Main Flask application & routes
-├── reconcile_spending.py   # Bank CSV reconciliation utility
 ├── fundflow.db             # SQLite database (auto-generated on first run)
 ├── requirements.txt        # Python dependencies
 ├── static/
