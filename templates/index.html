@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FundFlow • Personal Finance Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body data-theme="{{ user.theme }}">
+
+    <!-- DESKTOP SIDEBAR -->
+    <aside>
+        <div class="brand"><span></span> FundFlow</div>
+        <div class="nav-links">
+            <a href="/?tab=home" class="nav-item {{ 'active' if tab == 'home' or tab == 'calendar' else '' }}"><span>🏠</span> Home</a>
+            <a href="/?tab=charts" class="nav-item {{ 'active' if tab == 'charts' else '' }}"><span>📊</span> Analytics & Charts</a>
+            <a href="/?tab=add" class="nav-item {{ 'active' if tab == 'add' else '' }}"><span>➕</span> Add Transaction</a>
+            <a href="/?tab=reports" class="nav-item {{ 'active' if tab == 'reports' else '' }}"><span>📑</span> Reports & Accounts</a>
+            <a href="/?tab=profile" class="nav-item {{ 'active' if tab == 'profile' else '' }}"><span>⚙️</span> Settings & Profile</a>
+        </div>
+        <div class="sidebar-footer">
+            <div style="font-size: 13px; font-weight: 700;">👤 {{ user.username }}</div>
+            <a href="/logout" style="color: var(--red); text-decoration: none; font-size: 13px; font-weight: 700;">Sign Out</a>
+        </div>
+    </aside>
+
+    <main>
+        {% if tab == 'home' %}
+        <div class="row-between" style="margin-bottom: 24px;">
+            <div>
+                <h1 style="margin: 0; font-size: 26px; font-weight: 800;">Dashboard</h1>
+                <p style="margin: 4px 0 0; color: var(--text-muted); font-size: 14px;">Welcome back, {{ user.username }}!</p>
+            </div>
+            <a href="/?tab=calendar&month={{ selected_ym }}" class="btn-gold" style="text-decoration: none; display: flex; align-items: center; gap: 8px;"><span>📅</span> Calendar View</a>
+        </div>
+
+        <div class="card" style="background: linear-gradient(135deg, var(--bg-card), var(--bg-elevated));">
+            <div class="row-between" style="text-align: center;">
+                <div style="flex: 1;">
+                    <div style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Monthly Income</div>
+                    <div style="font-size: 22px; font-weight: 800; color: var(--green); margin-top: 4px;">₹{{ "%.2f"|format(m_income) }}</div>
+                </div>
+                <div style="flex: 1; border-left: 1px solid var(--border); border-right: 1px solid var(--border);">
+                    <div style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Monthly Outflow</div>
+                    <div style="font-size: 22px; font-weight: 800; color: var(--red); margin-top: 4px;">₹{{ "%.2f"|format(m_expense) }}</div>
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Net Worth</div>
+                    <div style="font-size: 22px; font-weight: 800; color: var(--accent); margin-top: 4px;">₹{{ "%.2f"|format(net_worth) }}</div>
+                </div>
+            </div>
+        </div>
+
+        <form method="GET" action="/" class="search-box">
+            <input type="hidden" name="tab" value="home">
+            <input type="text" name="q" value="{{ search_q }}" placeholder="🔍 Search records by category, note, or bank account...">
+            <button type="submit" class="btn-gold">Search</button>
+            {% if search_q %}
+                <a href="/?tab=home" class="btn-gold" style="background: var(--bg-elevated); color: var(--text-main); text-decoration: none; display: flex; align-items: center; justify-content: center;">Clear</a>
+            {% endif %}
+        </form>
+
+        <div class="card">
+            <div class="row-between" style="margin-bottom: 18px;">
+                <h3 style="margin: 0; font-size: 18px; font-weight: 700;">Recent Transactions</h3>
+                <a href="/?tab=charts" style="color: var(--accent); font-size: 13px; font-weight: 700; text-decoration: none;">View Analytics →</a>
+            </div>
+
+            {% for t in transactions %}
+            <div class="row-between" style="padding: 14px 0; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <div class="cat-circle" style="width: 48px; height: 48px; margin: 0; font-size: 22px;">{{ icon_map.get(t.category, '💳') }}</div>
+                    <div>
+                        <div style="font-weight: 700; font-size: 15px;">{{ t.category }}</div>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">{{ t.transaction_date }} • {{ t.bank_name }} {% if t.notes %}• {{ t.notes }}{% endif %}</div>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <span style="font-weight: 800; font-size: 15px; color: {{ 'var(--green)' if t.transaction_type == 'income' else 'var(--red)' }};">
+                        {{ '+' if t.transaction_type == 'income' else '-' }}₹{{ "%.2f"|format(t.amount) }}
+                    </span>
+                    <form action="/delete-transaction/{{ t.id }}" method="POST" style="margin: 0;">
+                        <button type="submit" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px;" title="Delete">🗑️</button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+            <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                <p style="margin-bottom: 16px;">No accounts or transactions yet. Go to <a href="/?tab=reports&sub=accounts" style="color: var(--accent);">Accounts</a> to add your first bank/cash account!</p>
+                <a href="/?tab=reports&sub=accounts" class="btn-gold" style="text-decoration: none; display: inline-block;">+ Add Bank / Cash Account</a>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if tab == 'add' %}
+        <div class="row-between" style="margin-bottom: 24px;">
+            <h1 style="margin: 0; font-size: 26px; font-weight: 800;">Add Transaction</h1>
+            <a href="/?tab=home" style="color: var(--text-muted); text-decoration: none; font-weight: 600;">Cancel</a>
+        </div>
+
+        <form action="/add-transaction" method="POST">
+            <input type="hidden" name="transaction_type" id="txTypeInput" value="expense">
+            <div class="card">
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Transaction Type</label>
+                    <div class="segmented-bar">
+                        <button type="button" class="seg-item active" id="seg-expense" onclick="switchAddType('expense')">Expense</button>
+                        <button type="button" class="seg-item" id="seg-income" onclick="switchAddType('income')">Income</button>
+                        <button type="button" class="seg-item" id="seg-investment" onclick="switchAddType('investment')">Investment</button>
+                    </div>
+                </div>
+
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase;">Select Category</label>
+                <div class="cat-icon-grid">
+                    {% for c in categories %}
+                    <div class="cat-grid-item" data-ctype="{{ c.category_type }}">
+                        <input type="radio" name="category" id="cat_{{ c.id }}" value="{{ c.name }}" {{ 'checked' if loop.first else '' }}>
+                        <label for="cat_{{ c.id }}">
+                            <div class="cat-circle">{{ c.icon }}</div>
+                            {{ c.name }}
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="add-bottom-dock">
+                <div>
+                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 700;">ACCOUNT</label>
+                    <select name="account_id" required style="margin-top: 4px;">
+                        {% for a in accounts %}
+                            <option value="{{ a.id }}">{{ a.bank_name }} (₹{{ "%.0f"|format(a.balance) }})</option>
+                        {% else %}
+                            <option value="" disabled selected>No accounts found! Add one in Reports</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 700;">NOTES / PURPOSE</label>
+                    <input type="text" name="notes" placeholder="e.g. Grocery store run" style="margin-top: 4px;">
+                </div>
+                <div>
+                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 700;">AMOUNT (₹)</label>
+                    <input type="number" step="0.01" name="amount" placeholder="0.00" required style="margin-top: 4px;">
+                </div>
+                <div>
+                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 700;">DATE</label>
+                    <input type="date" name="transaction_date" value="{{ today }}" required style="margin-top: 4px;">
+                </div>
+                <div style="display: flex; align-items: flex-end;">
+                    <button type="submit" class="btn-gold" style="width: 100%; height: 46px;">Save Entry ✓</button>
+                </div>
+            </div>
+        </form>
+
+        <script>
+            function switchAddType(type) {
+                const typeInput = document.getElementById('txTypeInput');
+                if (typeInput) typeInput.value = type;
+
+                ['expense', 'income', 'investment'].forEach(t => {
+                    const el = document.getElementById('seg-' + t);
+                    if (el) el.classList.toggle('active', t === type);
+                });
+
+                const items = document.querySelectorAll('.cat-grid-item');
+                let firstVisible = null;
+                items.forEach(item => {
+                    const ctype = item.getAttribute('data-ctype');
+                    const radio = item.querySelector('input[type="radio"]');
+                    if (ctype === type) {
+                        item.style.display = 'block';
+                        if (!firstVisible) firstVisible = radio;
+                    } else {
+                        item.style.display = 'none';
+                        if (radio) radio.checked = false;
+                    }
+                });
+                if (firstVisible) {
+                    firstVisible.checked = true;
+                }
+            }
+
+            // Run on page load
+            document.addEventListener("DOMContentLoaded", () => {
+                switchAddType('expense');
+            });
+        </script>
+        {% endif %}
+
+        
+     
+        {% if tab == 'charts' %}
+        <div class="row-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+            <h1 style="margin: 0; font-size: 26px; font-weight: 800;">Analytics & Charts</h1>
+            <div class="segmented-bar">
+                <a href="/?tab=charts&ctype=expense&month={{ selected_ym }}" class="seg-item {{ 'active' if chart_type == 'expense' else '' }}">Expenses</a>
+                <a href="/?tab=charts&ctype=income&month={{ selected_ym }}" class="seg-item {{ 'active' if chart_type == 'income' else '' }}">Income</a>
+                <a href="/?tab=charts&ctype=investment&month={{ selected_ym }}" class="seg-item {{ 'active' if chart_type == 'investment' else '' }}">Investment</a>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 20px;">
+            {% for m in recent_months %}
+                <a href="/?tab=charts&ctype={{ chart_type }}&month={{ m.ym }}" style="padding: 8px 16px; border-radius: 10px; text-decoration: none; font-size: 13px; font-weight: 700; white-space: nowrap; background: {{ 'var(--accent)' if selected_ym == m.ym else 'var(--bg-card)' }}; color: {{ '#000' if selected_ym == m.ym else 'var(--text-muted)' }}; border: 1px solid var(--border);">
+                    {{ m.label }}
+                </a>
+            {% endfor %}
+        </div>
+
+        {% if chart_type == 'investment' %}
+        <!-- ================= INVESTMENT ANALYST & CHARTS SUITE ================= -->
+        <div class="card" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), var(--bg-card)); border: 1px solid rgba(16, 185, 129, 0.2);">
+            <div class="row-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h3 style="margin: 0; font-size: 20px; font-weight: 800; color: var(--accent);">📈 Investment Portfolio & Performance</h3>
+                    <p style="margin: 4px 0 0; color: var(--text-muted); font-size: 13px;">Calculated directly from your recorded investment transactions in FundFlow.</p>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Selected Month Invested</div>
+                    <div style="font-size: 22px; font-weight: 800; color: var(--green);">₹{{ "%.2f"|format(inv_total_month) }}</div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start;">
+
+                <!-- Left Column: Portfolio Allocation Mix & Monthly Trend -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div style="background: var(--bg-surface); padding: 18px; border-radius: 16px; border: 1px solid var(--border);">
+                        <h4 style="margin: 0 0 12px; font-size: 15px; font-weight: 700;">Investment Mix (By Category)</h4>
+                        <div style="height: 210px; position: relative;">
+                            <canvas id="investMixChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div style="background: var(--bg-surface); padding: 18px; border-radius: 16px; border: 1px solid var(--border);">
+                        <div class="row-between" style="margin-bottom: 12px;">
+                            <h4 style="margin: 0; font-size: 15px; font-weight: 700;">Monthly Investment Trend (6 Months)</h4>
+                            <span style="font-size: 12px; color: var(--text-muted);">Avg: ₹{{ "%.0f"|format(inv_avg_6m) }}/mo</span>
+                        </div>
+                        <div style="height: 190px;">
+                            <canvas id="investBenchChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: User's Recorded Investments & Analyst Card -->
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div style="background: var(--bg-surface); padding: 18px; border-radius: 16px; border: 1px solid var(--border);">
+                        <h4 style="margin: 0 0 14px; font-size: 15px; font-weight: 700;">Recorded Investments ({{ selected_ym }})</h4>
+                        {% if inv_entries %}
+                        <div style="display: flex; flex-direction: column; gap: 12px;">
+                            {% for item in inv_entries %}
+                            <div class="row-between" style="font-size: 13px; padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <span style="font-weight: 800; color: var(--accent);">{{ loop.index }}</span>
+                                    <div>
+                                        <strong>{{ item.icon }} {{ item.category }}</strong>
+                                        <div style="font-size: 11px; color: var(--text-muted);">{{ item.notes }} • {{ item.date }}</div>
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 800;">₹{{ "%.2f"|format(item.amount) }}</div>
+                                    <div style="font-size: 11px; color: var(--green);">{{ item.share_pct }}% share</div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div style="padding: 24px 12px; text-align: center; color: var(--text-muted); font-size: 13px;">
+                            No investment entries for this month yet. Go to <strong>Add Transaction → Investment</strong> to log your investments.
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Investment Analyst Card -->
+                    <div style="background: var(--bg-surface); padding: 18px; border-radius: 16px; border: 1px solid var(--border); display: flex; gap: 14px; align-items: center;">
+                        <div style="width: 50px; height: 50px; border-radius: 50%; background: var(--accent); color: #000; font-size: 22px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 800;">👩‍💼</div>
+                        <div>
+                            <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">{{ inv_analyst.role }}</div>
+         
+                            <div style="font-size: 13px; color: var(--text-main); margin-top: 4px; line-height: 1.4;">"{{ inv_analyst.note }}"</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <script>
+            const invMixLabels = [{% for m in inv_mix %}"{{ m.category }}",{% endfor %}];
+            const invMixValues = [{% for m in inv_mix %}{{ m.total }},{% endfor %}];
+            const invMixColors = [{% for m in inv_mix %}"{{ m.color }}",{% endfor %}];
+
+            new Chart(document.getElementById('investMixChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: invMixLabels.length ? invMixLabels : ['No Investments'],
+                    datasets: [{
+                        data: invMixValues.length ? invMixValues : [1],
+                        backgroundColor: invMixColors.length ? invMixColors : ['#2C2C2E'],
+                        borderWidth: 2,
+                        borderColor: '#1C1C24'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { boxWidth: 12, font: { size: 11 }, color: '#9CA3AF' }
+                        }
+                    }
+                }
+            });
+
+            const invTrendLabels = {{ comparison_labels | tojson }};
+            const invTrendValues = {{ inv_recent_totals | tojson }};
+            const invAvgLine = new Array(invTrendLabels.length).fill({{ inv_avg_6m }});
+
+            new Chart(document.getElementById('investBenchChart'), {
+                type: 'bar',
+                data: {
+                    labels: invTrendLabels,
+                    datasets: [
+                        {
+                            label: 'Invested (₹)',
+                            data: invTrendValues,
+                            backgroundColor: '#34D399',
+                            borderRadius: 6
+                        },
+                        {
+                            type: 'line',
+                            label: '6-Mo Avg (₹)',
+                            data: invAvgLine,
+                            borderColor: '#38BDF8',
+                            borderDash: [5, 5],
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { font: { size: 10 } } }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 10, font: { size: 10 }, color: '#9CA3AF' }
+                        }
+                    }
+                }
+            });
+        </script>
+        {% else %}
+        <!-- ================= STANDARD EXPENSE / INCOME CHARTS ================= -->
+        <div class="card">
+            <div class="row-between" style="flex-wrap: wrap; gap: 24px;">
+                <div style="width: 220px; height: 220px; position: relative; margin: 0 auto;">
+                    <canvas id="donutChart"></canvas>
+                    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none;">
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 700;">TOTAL</span>
+                        <span style="font-size: 16px; font-weight: 800; margin-top: 2px;">₹{{ "%.0f"|format(chart_total) }}</span>
+                    </div>
+                </div>
+
+                <div style="flex: 1; min-width: 240px;">
+                    <h4 style="margin: 0 0 12px; font-size: 14px; color: var(--text-muted);">Top Categories</h4>
+                    {% for item in cat_breakdown[:5] %}
+                    <div class="row-between" style="padding: 8px 0; font-size: 14px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="width: 12px; height: 12px; border-radius: 4px; background: {{ item.color }};"></span>
+                            <span style="font-weight: 600;">{{ item.category }}</span>
+                        </div>
+                        <span style="font-weight: 700; color: var(--text-muted);">{{ item.pct }}%</span>
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-muted);">No records found for {{ selected_ym }}.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin: 0 0 16px; font-size: 17px; font-weight: 700;">Category Breakdown Details</h3>
+            {% for item in cat_breakdown %}
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border);">
+                <div class="cat-circle" style="width: 44px; height: 44px; margin: 0; background: {{ item.color }}22; color: {{ item.color }}; font-size: 20px;">{{ item.icon }}</div>
+                <div style="flex: 1;">
+                    <div class="row-between" style="margin-bottom: 6px;">
+                        <span style="font-weight: 700; font-size: 14px;">{{ item.category }}</span>
+                        <span style="font-weight: 800; font-size: 14px;">₹{{ "%.2f"|format(item.total) }}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="flex: 1; background: var(--bg-elevated); height: 8px; border-radius: 99px; overflow: hidden;">
+                            <div style="width: {{ item.pct }}%; height: 100%; background: {{ item.color }}; border-radius: 99px;"></div>
+                        </div>
+                        <span style="font-size: 12px; font-weight: 700; color: var(--text-muted); width: 40px; text-align: right;">{{ item.pct }}%</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="card">
+            <h3 style="margin: 0 0 16px; font-size: 17px; font-weight: 700;">📊 Multi-Month Trend (Income vs Outflow)</h3>
+            <div style="height: 250px;"><canvas id="compareChart"></canvas></div>
+        </div>
+
+        <script>
+            const cLabels = [{% for i in cat_breakdown %}"{{ i.category }}",{% endfor %}];
+            const cVals = [{% for i in cat_breakdown %}{{ i.total }},{% endfor %}];
+            const cColors = [{% for i in cat_breakdown %}"{{ i.color }}",{% endfor %}];
+
+            new Chart(document.getElementById('donutChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: cLabels.length ? cLabels : ['Empty'],
+                    datasets: [{
+                        data: cVals.length ? cVals : [1],
+                        backgroundColor: cColors.length ? cColors : ['#2C2C2E'],
+                        borderWidth: 3, borderColor: '#1C1C24'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } }
+            });
+
+            new Chart(document.getElementById('compareChart'), {
+                type: 'bar',
+                data: {
+                    labels: {{ comparison_labels | tojson }},
+                    datasets: [
+                        { label: 'Outflow (₹)', data: {{ comparison_expenses | tojson }}, backgroundColor: '#F87171', borderRadius: 8 },
+                        { label: 'Income (₹)', data: {{ comparison_incomes | tojson }}, backgroundColor: '#34D399', borderRadius: 8 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } } } }
+            });
+        </script>
+        {% endif %}
+        {% endif %}
+
+
+
+
+
+
+
+
+        
+
+
+
+
+        
+        {% if tab == 'calendar' %}
+        <div class="row-between" style="margin-bottom: 24px;">
+            <h1 style="margin: 0; font-size: 26px; font-weight: 800;">Daily Calendar</h1>
+            <form method="GET" action="/">
+                <input type="hidden" name="tab" value="calendar">
+                <select name="month" onchange="this.form.submit()" style="padding: 10px 14px;">
+                    {% for m in recent_months %}
+                        <option value="{{ m.ym }}" {{ 'selected' if selected_ym == m.ym else '' }}>{{ m.short }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="cal-grid">
+                <div class="cal-head">Sun</div><div class="cal-head">Mon</div><div class="cal-head">Tue</div>
+                <div class="cal-head">Wed</div><div class="cal-head">Thu</div><div class="cal-head">Fri</div><div class="cal-head">Sat</div>
+
+                {% for week in month_days %}
+                    {% for day in week %}
+                        {% if day == 0 %}
+                            <div class="cal-cell" style="background: transparent; border: none;"></div>
+                        {% else %}
+                            {% set d_info = day_map.get(day, {'exp': 0, 'inc': 0}) %}
+                            {% set cell_cls = '' %}
+                            {% if d_info.exp > 0 or d_info.inc > 0 %}
+                                {% set cell_cls = 'over-budget' if d_info.exp > avg_daily_budget else 'within-budget' %}
+                            {% endif %}
+                            <div class="cal-cell {{ cell_cls }}">
+                                <div style="font-size: 12px; color: var(--text-muted);">{{ day }}</div>
+                                <div>
+                                    {% if d_info.inc > 0 %}<div class="cal-inc">+{{ "%.0f"|format(d_info.inc) }}</div>{% endif %}
+                                    {% if d_info.exp > 0 %}<div class="cal-exp">-{{ "%.0f"|format(d_info.exp) }}</div>{% endif %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                {% endfor %}
+            </div>
+
+            <div class="row-between" style="margin-top: 20px; font-size: 13px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 16px;">
+                <div>Average daily budget: <strong>₹{{ "%.2f"|format(avg_daily_budget) }}</strong></div>
+                <div style="display: flex; gap: 16px;">
+                    <span><span style="color: var(--green);">●</span> Within budget</span>
+                    <span><span style="color: var(--red);">●</span> Over budget</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if tab == 'reports' %}
+        <div class="row-between" style="margin-bottom: 24px;">
+            <h1 style="margin: 0; font-size: 26px; font-weight: 800;">Reports & Accounts</h1>
+            <div class="segmented-bar">
+                <a href="/?tab=reports&sub=analytics" class="seg-item {{ 'active' if report_sub == 'analytics' else '' }}">Analytics</a>
+                <a href="/?tab=reports&sub=accounts" class="seg-item {{ 'active' if report_sub == 'accounts' else '' }}">Accounts</a>
+            </div>
+        </div>
+
+        {% if report_sub == 'analytics' %}
+            <div class="card">
+                <div class="row-between" style="margin-bottom: 20px;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 700;">Monthly Budget & Summary</h3>
+                    <a href="/?tab=profile&sec=budget" style="color: var(--accent); text-decoration: none; font-size: 13px; font-weight: 700;">Edit Budget ›</a>
+                </div>
+                <div class="row-between" style="flex-wrap: wrap; gap: 24px;">
+                    <div style="flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 12px;">
+                        <div class="row-between"><span style="color: var(--text-muted);">Total Budget:</span> <strong>₹{{ "%.0f"|format(monthly_budget) }}</strong></div>
+                        <div class="row-between"><span style="color: var(--text-muted);">Expenses + Invest:</span> <strong style="color: var(--red);">₹{{ "%.2f"|format(m_expense) }}</strong></div>
+                        <div class="row-between"><span style="color: var(--text-muted);">Income:</span> <strong style="color: var(--green);">₹{{ "%.2f"|format(m_income) }}</strong></div>
+                        <div class="row-between" style="border-top: 1px solid var(--border); padding-top: 10px;"><span style="color: var(--text-muted);">Remaining:</span> <strong style="color: var(--accent);">₹{{ "%.2f"|format(budget_remaining) }}</strong></div>
+                    </div>
+                    <div style="display: flex; justify-content: center; flex: 1;">
+                        <div class="budget-circle">
+                            <div class="budget-fill" style="height: {{ budget_rem_pct }}%;"></div>
+                            <div class="budget-circle-text">
+                                <div style="font-size: 18px; font-weight: 800;">{{ budget_rem_pct }}%</div>
+                                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted);">Remaining</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin: 0 0 16px; font-size: 18px; font-weight: 700;">Historical Monthly Performance</h3>
+                <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                    <thead>
+                        <tr style="color: var(--text-muted); border-bottom: 1px solid var(--border); text-align: left;">
+                            <th style="padding: 12px 8px;">Month</th>
+                            <th style="padding: 12px 8px; text-align: right;">Expenses</th>
+                            <th style="padding: 12px 8px; text-align: right;">Income</th>
+                            <th style="padding: 12px 8px; text-align: right;">Net Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in monthly_history %}
+                        <tr style="border-bottom: 1px solid var(--border);">
+                            <td style="padding: 14px 8px; font-weight: 700;">{{ row.month }} {{ row.year }}</td>
+                            <td style="padding: 14px 8px; text-align: right; color: var(--red);">₹{{ "%.2f"|format(row.expenses) }}</td>
+                            <td style="padding: 14px 8px; text-align: right; color: var(--green);">₹{{ "%.2f"|format(row.income) }}</td>
+                            <td style="padding: 14px 8px; text-align: right; font-weight: 700;">₹{{ "%.2f"|format(row.balance) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card" style="background: linear-gradient(135deg, var(--bg-card), var(--bg-elevated));">
+                <div style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Net Worth</div>
+                <div style="font-size: 32px; font-weight: 800; margin: 6px 0 16px; color: var(--accent);">₹{{ "%.2f"|format(net_worth) }}</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div style="background: var(--bg-surface); padding: 14px; border-radius: 12px;">
+                        <div style="font-size: 12px; color: var(--text-muted);">Total Assets</div>
+                        <div style="font-size: 18px; font-weight: 700; color: var(--green); margin-top: 4px;">₹{{ "%.2f"|format(assets) }}</div>
+                    </div>
+                    <div style="background: var(--bg-surface); padding: 14px; border-radius: 12px;">
+                        <div style="font-size: 12px; color: var(--text-muted);">Total Liabilities</div>
+                        <div style="font-size: 18px; font-weight: 700; color: var(--red); margin-top: 4px;">₹{{ "%.2f"|format(liabilities) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <h4 style="margin: 20px 0 10px; color: var(--text-muted); font-size: 13px; text-transform: uppercase;">Cash Wallet</h4>
+            {% for a in cash_accounts %}
+            <div class="card" style="padding: 16px; margin-bottom: 12px;">
+                <form action="/edit-account/{{ a.id }}" method="POST">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                        <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: #000; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">💵</div>
+                        <input type="hidden" name="account_type" value="Cash">
+                        <input type="text" name="bank_name" value="{{ a.bank_name }}" required style="width: 100%; margin: 0;">
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="number" step="0.01" name="balance" value="{{ a.balance }}" required style="flex: 1; margin: 0;">
+                        <button type="submit" class="btn-gold" style="padding: 10px 20px; margin: 0;">Save</button>
+                    </div>
+                </form>
+            </div>
+            {% endfor %}
+
+            <h4 style="margin: 24px 0 10px; color: var(--text-muted); font-size: 13px; text-transform: uppercase;">Bank Accounts</h4>
+            {% for a in bank_accounts %}
+            <div class="card" style="padding: 16px; margin-bottom: 12px;">
+                <form action="/edit-account/{{ a.id }}" method="POST">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                        <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: #000; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">🏦</div>
+                        <input type="hidden" name="account_type" value="Bank">
+                        <input type="text" name="bank_name" value="{{ a.bank_name }}" required style="width: 100%; margin: 0;">
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="number" step="0.01" name="balance" value="{{ a.balance }}" required style="flex: 1; margin: 0;">
+                        <button type="submit" class="btn-gold" style="padding: 10px 20px; margin: 0;">Save</button>
+                    </div>
+                </form>
+                <div style="margin-top: 10px; text-align: right;">
+                    <form action="/delete-account/{{ a.id }}" method="POST" style="margin: 0; display: inline;">
+                        <button type="submit" style="background: none; border: none; color: var(--red); cursor: pointer; font-size: 13px; font-weight: 600;">Delete Account</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="card" style="margin-top: 24px;">
+                <h4 style="margin: 0 0 14px; font-size: 16px;">+ Add New Account</h4>
+                <form action="/add-account" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+                    <select name="account_type">
+                        <option value="Bank">Bank Account</option>
+                        <option value="Cash">Cash Wallet</option>
+                    </select>
+                    <input type="text" name="bank_name" placeholder="Bank Name (e.g. HDFC)" required style="margin: 0;">
+                    <input type="number" step="0.01" name="balance" placeholder="Opening Balance (₹)" required style="margin: 0;">
+                    <button type="submit" class="btn-gold" style="width: 100%;">Add Account</button>
+                </form>
+            </div>
+        {% endif %}
+        {% endif %}
+
+        {% if tab == 'profile' %}
+        <div class="row-between" style="margin-bottom: 24px;">
+            <h1 style="margin: 0; font-size: 26px; font-weight: 800;">Settings & Profile</h1>
+            {% if setting_sub != 'menu' %}
+                <a href="/?tab=profile&sec=menu" class="btn-gold" style="background: var(--bg-elevated); color: var(--text-main); text-decoration: none;">← Back to Menu</a>
+            {% endif %}
+        </div>
+
+        {% if setting_sub == 'menu' %}
+            <div class="settings-list">
+                <a href="/?tab=profile&sec=profile" class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">👤</span> My Profile ({{ user.username }})</div>
+                    <span style="color: var(--text-muted);">›</span>
+                </a>
+                <a href="/?tab=profile&sec=categories" class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">⊞</span> Category settings</div>
+                    <span style="color: var(--text-muted);">›</span>
+                </a>
+                <div class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">💵</span> Default currency</div>
+                    <span style="color: var(--text-muted); font-size: 13px;">INR (₹) Indian Rupee</span>
+                </div>
+                <a href="/?tab=profile&sec=profile" class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">🎨</span> Themes</div>
+                    <span style="color: var(--text-muted);">{{ user.theme }} ›</span>
+                </a>
+                <a href="/?tab=reports&sub=accounts" class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">💳</span> Accounts Manager</div>
+                    <span style="color: var(--text-muted);">›</span>
+                </a>
+                <a href="/?tab=profile&sec=budget" class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">💰</span> Monthly Budget Cap</div>
+                    <span style="color: var(--text-muted);">₹{{ "%.0f"|format(monthly_budget) }} ›</span>
+                </a>
+                <a href="/export-csv" class="settings-row">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="color: var(--accent); font-size: 18px;">📥</span> Export Data (.CSV)</div>
+                    <span style="color: var(--text-muted);">›</span>
+                </a>
+                <a href="/logout" class="settings-row" style="color: var(--red);">
+                    <div style="display: flex; align-items: center; gap: 14px;"><span style="font-size: 18px;">🚪</span> Sign Out of Account</div>
+                    <span>›</span>
+                </a>
+            </div>
+        {% endif %}
+
+        {% if setting_sub == 'profile' or setting_sub == 'budget' %}
+            <div class="card">
+                <h3 style="margin-top: 0; font-size: 18px;">Account Settings & Budget</h3>
+                <form action="/update-settings" method="POST" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div>
+                        <label style="font-size: 12px; font-weight: 700; color: var(--text-muted);">USERNAME</label>
+                        <input type="text" name="username" value="{{ user.username }}" required>
+                    </div>
+                    <div>
+                        <label style="font-size: 12px; font-weight: 700; color: var(--text-muted);">REGISTERED GMAIL (FOR PASSWORD RECOVERY)</label>
+                        <input type="email" name="email" value="{{ user.email }}" required>
+                    </div>
+                    <div>
+                        <label style="font-size: 12px; font-weight: 700; color: var(--text-muted);">MONTHLY BUDGET LIMIT (₹)</label>
+                        <input type="number" step="0.01" name="monthly_budget" value="{{ user.monthly_budget }}" required>
+                    </div>
+                    <div>
+                        <label style="font-size: 12px; font-weight: 700; color: var(--text-muted);">COLOR THEME</label>
+                        <select name="theme">
+                            <option value="dark_gold" {{ 'selected' if user.theme == 'dark_gold' else '' }}>🖤 Dark & Gold (Executive)</option>
+                            <option value="lavender" {{ 'selected' if user.theme == 'lavender' else '' }}>💜 Lavender Light</option>
+                            <option value="ocean" {{ 'selected' if user.theme == 'ocean' else '' }}>🌊 Ocean Blue Dark</option>
+                            <option value="emerald" {{ 'selected' if user.theme == 'emerald' else '' }}>🟢 Emerald Green</option>
+                            <option value="cyberpunk" {{ 'selected' if user.theme == 'cyberpunk' else '' }}>⚡ Cyberpunk Neon</option>
+                            <option value="rose" {{ 'selected' if user.theme == 'rose' else '' }}>🌹 Rose Gold</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-gold" style="margin-top: 10px;">Save Profile Changes</button>
+                </form>
+            </div>
+        {% endif %}
+
+        {% if setting_sub == 'categories' %}
+            <div class="card">
+                <h3 style="margin-top: 0; font-size: 18px;">Category Management</h3>
+                <form action="/add-category" method="POST" style="display: grid; grid-template-columns: 80px 1.5fr 1fr auto; gap: 12px; margin-bottom: 24px;">
+                    <input type="text" name="icon" value="✨" maxlength="2" placeholder="Emoji">
+                    <input type="text" name="category_name" placeholder="Category Name" required>
+                    <select name="category_type">
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                        <option value="investment">Investment</option>
+                    </select>
+                    <button type="submit" class="btn-gold">+ Add</button>
+                </form>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                    {% for c in categories %}
+                    <span style="background: var(--bg-elevated); padding: 8px 14px; border-radius: 99px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border);">
+                        {{ c.icon }} {{ c.name }} <span style="font-size: 10px; color: var(--text-muted);">({{ c.category_type[0]|upper }})</span>
+                        <form action="/delete-category/{{ c.id }}" method="POST" style="margin: 0; display: inline;">
+                            <button type="submit" style="background: none; border: none; color: var(--red); cursor: pointer; font-weight: bold; font-size: 14px;">×</button>
+                        </form>
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+        {% endif %}
+    </main>
+
+    <nav class="mobile-bottom-nav">
+        <a href="/?tab=home" class="m-nav-item {{ 'active' if tab == 'home' or tab == 'calendar' else '' }}"><span>📋</span> Home</a>
+        <a href="/?tab=charts" class="m-nav-item {{ 'active' if tab == 'charts' else '' }}"><span>📊</span> Charts</a>
+        <a href="/?tab=add" class="m-fab" title="Add Transaction">+</a>
+        <a href="/?tab=reports" class="m-nav-item {{ 'active' if tab == 'reports' else '' }}"><span>📑</span> Reports</a>
+        <a href="/?tab=profile" class="m-nav-item {{ 'active' if tab == 'profile' else '' }}"><span>⚙️</span> Settings</a>
+    </nav>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

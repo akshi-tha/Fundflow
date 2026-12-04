@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login • Finance Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #DFC5FE; margin: 0; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 16px; }
+        .auth-card { background: #FFFFFF; width: 100%; max-width: 400px; border-radius: 32px; padding: 36px 28px; box-shadow: 0 20px 50px rgba(109, 40, 217, 0.18); }
+        .hero-badge { width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(135deg, #7C3AED, #F97316); display: flex; align-items: center; justify-content: center; color: white; font-size: 26px; margin-bottom: 16px; }
+        h2 { margin: 0 0 6px; color: #1E1B4B; font-size: 24px; }
+        p.sub { margin: 0 0 20px; color: #64748B; font-size: 14px; }
+        .tabs { display: flex; background: #F3E8FF; border-radius: 14px; padding: 4px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; border-radius: 10px; font-weight: 700; color: #6D28D9; cursor: pointer; }
+        .tab-btn.active { background: #7C3AED; color: white; }
+        input { width: 100%; padding: 13px 15px; margin: 7px 0 14px; border: 1.5px solid #E2E8F0; border-radius: 14px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
+        input:focus { border-color: #7C3AED; outline: none; }
+        .btn-primary { width: 100%; padding: 14px; border: none; border-radius: 16px; background: linear-gradient(135deg, #7C3AED, #EC4899); color: white; font-weight: 700; font-size: 15px; cursor: pointer; margin-top: 6px; }
+        .forgot-link { display: block; text-align: center; margin-top: 16px; color: #7C3AED; text-decoration: none; font-size: 13px; font-weight: 600; }
+        .flash { padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 14px; background: #FEE2E2; color: #B91C1C; }
+        .flash.success { background: #D1FAE5; color: #047857; }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <div class="hero-badge">💳</div>
+        <h2>Welcome Back</h2>
+        <p class="sub">Track your accounts, budget & investments effortlessly.</p>
+
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+
+        <div class="tabs">
+            <button type="button" class="tab-btn active" onclick="switchForm('login')">Sign In</button>
+            <button type="button" class="tab-btn" onclick="switchForm('register')">Create Account</button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form method="POST" id="loginForm">
+            <input type="hidden" name="action" value="login">
+            <label style="font-size:12px; font-weight:700; color:#475569;">Username or Gmail</label>
+            <input type="text" name="login_id" required placeholder="e.g. akshitha@gmail.com">
+            <label style="font-size:12px; font-weight:700; color:#475569;">Password</label>
+            <input type="password" name="password" required placeholder="••••••••">
+            <button type="submit" class="btn-primary">Sign In →</button>
+            <a href="/forgot-password" class="forgot-link">Forgot Password? Reset via Gmail</a>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form method="POST" id="registerForm" style="display:none;">
+            <input type="hidden" name="action" value="register">
+            <label style="font-size:12px; font-weight:700; color:#475569;">Username</label>
+            <input type="text" name="username" required placeholder="Choose a username">
+            <label style="font-size:12px; font-weight:700; color:#475569;">Gmail Address (For Password Recovery)</label>
+            <input type="email" name="email" required placeholder="yourname@gmail.com">
+            <label style="font-size:12px; font-weight:700; color:#475569;">Password</label>
+            <input type="password" name="password" required placeholder="Create a strong password">
+            <button type="submit" class="btn-primary">Create Account ✨</button>
+        </form>
+    </div>
+
+    <script>
+        function switchForm(mode) {
+            const btns = document.querySelectorAll('.tab-btn');
+            btns[0].classList.toggle('active', mode === 'login');
+            btns[1].classList.toggle('active', mode === 'register');
+            document.getElementById('loginForm').style.display = mode === 'login' ? 'block' : 'none';
+            document.getElementById('registerForm').style.display = mode === 'register' ? 'block' : 'none';
+        }
+    </script>
+</body>
+</html>
